@@ -1,5 +1,7 @@
 # Project Bathtub — Phase 0: FMEA for AI Coding Agent Failure Modes
 
+**Repo:** https://github.com/snehasish01/bathtub-fmea
+
 Project Bathtub applies classical **Failure Mode and Effects Analysis (FMEA)** — a
 reliability-engineering discipline with roots in 1940s aerospace and later formalized for
 automotive/aerospace (AIAG-VDA) — to a domain that doesn't yet have this kind of structured

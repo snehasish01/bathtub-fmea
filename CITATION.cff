@@ -8,7 +8,7 @@ authors:
     email: snehasish.satpathy01@gmail.com
 date-released: 2026-07-14
 version: "0.1.0-phase0"
-repository-code: "https://github.com/REPLACE_WITH_USERNAME/bathtub-fmea"
+repository-code: "https://github.com/snehasish01/bathtub-fmea"
 license: MIT
 keywords:
   - LLM agents
