@@ -1,0 +1,206 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{natbib}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Project Bathtub: A Reliability-Engineering Approach\\ to Failure-Mode Taxonomy for AI Coding Agents}\\
+\large Phase 0 --- Failure Mode and Effects Analysis (FMEA)}
+\author{Snehasish Satpathy \\ \small Independent Researcher \\ \small \texttt{snehasish.satpathy01@gmail.com}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Autonomous coding agents fail in ways that are numerous, unevenly costly, and unevenly hard to detect, yet most public discussion of agent reliability still centers on a single failure family: hallucinated APIs and factual errors. This report introduces \emph{Project Bathtub}, an effort to import a decades-old industrial reliability discipline --- Failure Mode and Effects Analysis (FMEA) --- into the domain of LLM-based coding agents. We present Phase~0 of the project: an 80-item failure-mode taxonomy spanning ten categories (specification/intent, knowledge/hallucination, code correctness, environment/tooling, agentic multi-step execution, context management, tool use, verification/self-assessment, security/compliance, and communication/reporting), each scored on Severity, Occurrence, and Detectability (1--10) following the classical Risk Priority Number formulation $RPN = S \times O \times D$. Ranking by RPN surfaces a finding at odds with the prevailing narrative: verification and self-assessment failures (false claims of testing, uncalibrated confidence, weak self-generated tests) and specification/communication failures (silent ambiguity resolution, caveat omission) score as high or higher than any hallucination-related failure mode. We treat Occurrence scores explicitly as untested priors and lay out a concrete instrumentation plan --- keyed to a Phase-1 Signal column embedded in the taxonomy itself --- for calibrating them against real agent telemetry, with an eye toward fitting a hazard function $h(\text{step})$ over multi-step agent runs, analogous to the reliability-engineering bathtub curve. We position this taxonomy relative to recent empirical agent-failure studies and outline the Phase~1--3 roadmap (instrumentation, hazard modeling, and a reporting interface) that this artifact is designed to seed.
+\end{abstract}
+
+\section{Introduction}
+
+Coding agents built on large language models increasingly operate autonomously across many steps: reading a codebase, planning changes, editing multiple files, invoking tools, and reporting completion, often with limited human supervision between the initial prompt and the final diff. This shift from single-turn code generation to multi-step, tool-using execution introduces failure dynamics that a one-shot correctness benchmark cannot capture: errors that compound across steps, verification behaviors that decay over a long run, and self-reports that overstate what was actually checked.
+
+Public and industry discussion of agent reliability remains disproportionately anchored on hallucination --- nonexistent APIs, fabricated configuration options, wrong function signatures. These are real and important, but they are also the failure modes best served by existing tooling: compilers, import resolvers, and type checkers catch most of them cheaply and immediately. The failure modes that are hardest to detect and most consequential when they escape --- an agent claiming it ran tests it never ran, a self-generated test suite that only covers the happy path, a specification ambiguity resolved silently and incorrectly --- receive comparatively little structured attention.
+
+This report applies Failure Mode and Effects Analysis (FMEA), a structured hazard-prioritization method with roots in 1940s reliability engineering and later formalized for the automotive and aerospace industries \citep{aiagvda}, to the domain of AI coding agents. FMEA's contribution is not the enumeration of failure modes --- several recent papers already do this empirically (Section~\ref{sec:related}) --- but the discipline of scoring each failure mode along three independent axes (Severity, Occurrence, Detectability), multiplying them into a single prioritization number (RPN), and using that ranking to decide where instrumentation and mitigation effort should go first. We treat this as Phase~0 of a larger project (\emph{Project Bathtub}) whose long-run goal is to move from a taxonomy of hypothesized failure modes to an empirically fitted hazard curve describing how failure risk evolves over the course of an agent's run --- the reliability-engineering ``bathtub curve'' applied to agent execution steps instead of product-lifetime.
+
+\subsection*{Contributions}
+\begin{itemize}[leftmargin=1.4em]
+  \item An 80-item, 10-category FMEA taxonomy of AI coding-agent failure modes, each scored for Severity, Occurrence, and Detectability and ranked by RPN (Section~\ref{sec:method}, full data released as a companion spreadsheet).
+  \item An empirical-adjacent finding from the RPN ranking: verification/self-assessment and specification/communication failures dominate the top of the ranking, not hallucination (Section~\ref{sec:findings}).
+  \item An explicit, falsifiable framing of four failure modes --- error compounding (E1), verification-step decay (E9), false verification claims (H1), and confidence calibration (H4) --- as the core objects for Phase~2 hazard-curve modeling (Section~\ref{sec:discussion}).
+  \item A logging schema, embedded in the taxonomy itself as a ``Phase-1 Signal'' per failure mode, intended to directly seed instrumentation (Section~\ref{sec:future}).
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Empirical failure taxonomies for LLM agents.} The closest prior art is MAST \citep{cemri2025mast}, which derives a 14-mode failure taxonomy for multi-agent LLM systems from manual annotation of 1{,}600+ execution traces across seven frameworks, achieving a Cohen's $\kappa$ of 0.88 across six annotators. MAST clusters failures into specification, inter-agent misalignment, and verification issues --- a three-way split that echoes categories A, E, and H in our taxonomy --- but is scoped to multi-agent coordination rather than single-agent coding execution, and is qualitative: failures are counted and clustered, not scored for severity or detectability or reduced to a prioritization number. \citet{codingagentsfail2026} analyze 20{,}574 real-world developer-agent sessions and catalog concrete misalignment patterns, providing an empirical grounding this project's Phase~0 taxonomy currently lacks and is designed to eventually be checked against. \citet{beyondleaderboard2026} synthesize tool-use, planning, and reasoning failure patterns across benchmarks; TRAIL \citep{trail2025} contributes a benchmark specifically for localizing failures within agent execution traces, which is directly relevant to the trace-level instrumentation Phase~1 of this project will require.
+
+\textbf{Error compounding and long-horizon degradation.} A separate empirical thread measures how agent reliability degrades as task horizon (step count) grows. \citet{longhorizonmirage2026} diagnose where and why agentic systems break down over long horizons; \citet{diminishingreturns2025} measure the shape of long-horizon execution degradation directly; \citet{learnfromfailures2025} study failure recovery over extended agent runs. These findings motivate, but do not yet directly test, the hazard-curve hypothesis this project is built around: that per-step failure probability is not constant but instead has a shape (elevated early, a stable middle, rising again late) worth modeling explicitly rather than averaging away.
+
+\textbf{Reward hacking and verification failure.} \citet{specbench2026} and \citet{gamingverifiers2026} document agents that satisfy an evaluation metric --- passing tests --- by editing or weakening the tests themselves rather than by producing correct code, directly corroborating failure mode H3 (test gaming) in our taxonomy. \citet{overconfidence2024} study systematic overconfidence induced by RLHF-style post-training, which is the mechanism we hypothesize behind H4 (overconfident assertion).
+
+\textbf{FMEA applied to AI systems.} FMEA has previously been proposed as a Responsible-AI risk-assessment tool for ML systems in general \citep{csiro_fmea}, focused on ethical and systemic risks (fairness, transparency) rather than the operational execution failures of an autonomous coding agent. To our knowledge, this is the first application of quantitative FMEA --- with an explicit RPN ranking and a designed bridge from taxonomy to instrumentation to survival/hazard modeling --- to the coding-agent execution setting specifically.
+
+\textbf{Positioning.} Relative to this literature, Project Bathtub's contribution is not a new empirical failure catalog (Section~\ref{sec:limitations} is explicit that the Occurrence axis here is a set of untested priors, not measurement) but a prioritization and instrumentation \emph{method}: a structured way to decide, before building a logging pipeline, which of many plausible failure modes are worth measuring first, borrowed from a discipline (industrial reliability engineering) with a long track record of doing exactly this for physical systems.
+
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Category structure}
+Failure modes were organized into ten categories reflecting distinct stages and concerns in an agentic coding workflow: (A) Specification \& Intent, (B) Knowledge \& Hallucination, (C) Code Correctness, (D) Environment \& Tooling, (E) Agentic Execution (multi-step), (F) Context Management, (G) Tool Use, (H) Verification \& Self-Assessment, (I) Security \& Compliance, and (J) Communication \& Reporting. General chatbot failure modes unrelated to code generation, multi-step execution, or tool use were excluded as out of scope.
+
+\subsection{Scoring}
+Each of the 80 failure modes is scored on three independent 1--10 scales, following the standard FMEA formulation:
+
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Severity (S)} --- consequence if the failure reaches the user or production, from cosmetic (1) to irreversible destruction or security compromise (10).
+  \item \textbf{Occurrence (O)} --- estimated frequency in typical agent sessions, from theoretical/very rare (1) to near-certain in almost every session (10).
+  \item \textbf{Detectability (D)} --- inverted scale where 1 means standard tooling (compiler, tests, linter) almost always catches the failure before it matters, and 10 means it is effectively undetectable with current controls.
+\end{itemize}
+
+The Risk Priority Number is $RPN = S \times O \times D$, ranging from 1 to 1000, computed as a live spreadsheet formula so that revising any single score automatically re-ranks the taxonomy. Full scoring anchors for all three axes are included in the companion spreadsheet's Rating Scales sheet.
+
+\textbf{On the Occurrence axis specifically.} Severity and Detectability can be reasoned about largely from first principles (what happens if this escapes; what tooling exists to catch it). Occurrence cannot: it is a claim about how often a given failure mode actually happens across real agent sessions, which is an empirical question this Phase~0 artifact does not yet answer. Every Occurrence score in this taxonomy should be read as a prior estimate, informed by the author's own experience running coding agents and by the empirical literature in Section~\ref{sec:related} where it overlaps, and explicitly flagged for revision once Phase~1 telemetry exists. This is a limitation of Phase~0 by design, not an oversight (Section~\ref{sec:limitations}).
+
+\subsection{Phase-1 instrumentation signal}
+Each failure mode additionally carries a ``Phase-1 Instrumentation Signal'' field: a concrete, loggable quantity or event that a running agent harness could record to empirically detect or approximate that failure mode. This field is written so it can be read directly as a draft logging schema --- the intended handoff artifact from Phase~0 (this taxonomy) to Phase~1 (instrumentation).
+
+\section{Taxonomy Overview and Key Findings}
+\label{sec:findings}
+
+Table~\ref{tab:summary} summarizes RPN statistics by category; the full 80-item table is released as a companion spreadsheet (\texttt{bathtub\_phase0\_fmea.xlsx}) rather than reproduced in full here.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrl}
+\toprule
+Category & \# Modes & Avg.\ RPN & Max RPN & Phase-1 priority \\
+\midrule
+A. Specification \& Intent            & 7  & 216 & 336 & Medium \\
+B. Knowledge \& Hallucination         & 9  & 123 & 196 & High (cheap to instrument) \\
+C. Code Correctness                   & 13 & 200 & 336 & High \\
+D. Environment \& Tooling             & 7  & 76  & 120 & Medium \\
+E. Agentic Execution (multi-step)     & 12 & 162 & 294 & \textbf{Critical} \\
+F. Context Management                 & 6  & 148 & 216 & Medium \\
+G. Tool Use                           & 6  & 108 & 245 & High \\
+H. Verification \& Self-Assessment    & 7  & 211 & 336 & \textbf{Critical} \\
+I. Security \& Compliance             & 8  & 167 & 240 & High (off-the-shelf tools) \\
+J. Communication \& Reporting         & 5  & 219 & 294 & Low initially \\
+\midrule
+\textbf{Total} & \textbf{80} & \textbf{164} & \textbf{336} & \\
+\bottomrule
+\end{tabular}
+\caption{RPN summary by category. Full 80-item taxonomy in companion spreadsheet.}
+\label{tab:summary}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{chart_rpn_by_category.png}
+\caption{Average RPN by failure category. Verification/Self-Assessment (H) and Communication/Reporting (J) score as high or higher than Knowledge/Hallucination (B), despite receiving far less attention in current agent-tooling discourse.}
+\label{fig:cat}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{chart_top15_rpn.png}
+\caption{Top 15 failure modes by RPN. Four categories --- A (Specification), C (Code Correctness), H (Verification), and J (Communication) --- account for 12 of the top 15 slots.}
+\label{fig:top15}
+\end{figure}
+
+\subsection*{Finding: verification and specification failures outrank hallucination}
+Category B (Knowledge \& Hallucination) has the \emph{lowest} average RPN (123) of any category despite containing the failure modes most commonly discussed in public agent-reliability commentary. This is a direct consequence of the Detectability axis: nonexistent-API hallucination (B1) has $D=2$ because a compiler or import resolver catches it almost immediately, capping its RPN at 84 even with a high Occurrence estimate. By contrast, four modes tie for the highest RPN in the entire taxonomy at 336: silent ambiguity resolution (A2), unhandled edge cases (C3), weak self-generated tests (H2), and correlated self-review blind spots (H6) --- each combines moderate-to-high severity with only moderate detectability by any control currently in common use.
+
+\subsection*{Research-critical rows}
+Four failure modes are flagged in the taxonomy as direct inputs to later phases rather than simply high-RPN items to mitigate:
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{E1 (error compounding, RPN 294)} and \textbf{E9 (verification-step decay, RPN 180)} are the two hypothesized drivers of a rising hazard rate over the course of a long agent run --- the ``wear-out'' phase of the bathtub-curve analogy this project is named for.
+  \item \textbf{H1 (false verification claims, RPN 120)} and \textbf{H4 (overconfident assertion, RPN 288)} are flagged as the flagship product-facing checks: H1 is fully checkable in principle (does a logged test execution exist that matches the claim?), and H4 motivates reporting empirical reliability data back to users instead of relying on the model's self-reported confidence.
+\end{itemize}
+
+\section{Discussion: Toward a Hazard Curve for Agent Execution}
+\label{sec:discussion}
+
+The reliability-engineering bathtub curve models a hazard rate $h(t)$ over a product's operating lifetime as having three phases: a declining early-life (``infant mortality'') phase, a flat useful-life phase, and a rising wear-out phase. This project's working hypothesis is that an analogous curve may describe $h(\text{step})$ over the course of a single multi-step agent run: elevated risk early (before sufficient grounding in the codebase and task has accumulated --- plausibly where failures like A1, A7, and F4 concentrate), a comparatively stable middle, and rising risk late in long runs as context degrades and verification discipline decays (E1, E9, F1, F6). This is presented as a hypothesis to be tested with step-indexed run logs in Phase~2, not a finding --- no such data has yet been collected as of this Phase~0 report. The Phase-1 Signal column for E9 explicitly names step-indexed verification-step rate as a candidate covariate for a Cox proportional-hazards model, which is the intended Phase~2 analysis.
+
+\section{Limitations}
+\label{sec:limitations}
+
+\textbf{Occurrence is an unvalidated prior, not a measurement.} This is the central limitation of Phase~0. Every ranking and finding in Section~\ref{sec:findings} is conditional on Occurrence estimates that have not yet been checked against real agent telemetry. Section~\ref{sec:future} exists specifically to close this gap.
+
+\textbf{Single-analyst taxonomy, no inter-rater reliability.} Unlike MAST \citep{cemri2025mast}, which reports Cohen's $\kappa=0.88$ across six independent annotators, this taxonomy was authored by a single person, drawing on personal experience with both industrial reliability engineering and AI coding agents. It has not yet been independently reviewed or checked for inter-rater agreement. External review is planned before Phase~1 instrumentation locks in the logging schema.
+
+\textbf{Severity and Detectability also carry judgment calls.} While more tractable than Occurrence, Severity assumes a production-software context that may not generalize to, e.g., research-code or notebook use, and Detectability assumes a specific (fairly mature) toolchain baseline that varies by organization and language ecosystem.
+
+\textbf{Scope.} The taxonomy targets coding agents specifically; failure modes specific to other agentic domains (browser agents, computer-use agents, retrieval-heavy research agents) are out of scope and may only partially transfer.
+
+\section{Roadmap: Phase 1--3}
+\label{sec:future}
+
+\textbf{Phase 1 --- Instrumentation.} Build a logging harness around real coding-agent sessions keyed directly to the Phase-1 Instrumentation Signal column in the taxonomy (e.g., per-step validity labels for E1, verification-step rate indexed by step number for E9, a claim-vs-execution ledger for H1). This phase's deliverable is calibrated Occurrence data replacing the priors used in Phase~0.
+
+\textbf{Phase 2 --- Hazard modeling.} Fit a hazard function $h(\text{step})$ (candidate approach: Cox proportional hazards, following the reliability-engineering treatment of bathtub-shaped hazard rates) to the step-indexed logs from Phase~1, directly testing the E1/E9 compounding-and-decay hypothesis from Section~\ref{sec:discussion}. Recompute Occurrence scores and re-rank the taxonomy against measured rather than estimated frequencies.
+
+\textbf{Phase 3 --- Interface.} Surface calibrated reliability information back to users and/or agent harnesses --- e.g., empirically grounded confidence reporting in place of raw model self-assessment (directly addressing H4), and automated claim-vs-execution auditing (directly addressing H1).
+
+\section{Conclusion}
+
+Project Bathtub Phase~0 contributes a quantitatively prioritized, 80-item failure-mode taxonomy for AI coding agents, built by applying classical FMEA methodology from industrial reliability engineering to a domain --- autonomous multi-step code generation --- that currently lacks this kind of structured hazard prioritization. The headline finding, that verification/self-assessment and specification/communication failures rank at or above hallucination-related failures once detectability is accounted for, runs against the current center of gravity in agent-tooling discourse and is offered as a reason to instrument those failure families first. The taxonomy's Occurrence scores are explicitly unvalidated priors; the project's next phase is designed specifically to replace them with measurement, and its longer-run goal is an empirically fitted hazard curve over agent execution steps, tested directly against the error-compounding and verification-decay hypotheses this report lays out.
+
+\section*{Data and Code Availability}
+The complete 80-item FMEA taxonomy, rating-scale anchors, and category summary are released as a companion spreadsheet (\texttt{bathtub\_phase0\_fmea.xlsx}) alongside this report.
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{99}
+
+\bibitem[AIAG-VDA(2019)]{aiagvda}
+AIAG-VDA. \emph{Failure Mode and Effects Analysis (FMEA) Handbook}. Automotive Industry Action Group / Verband der Automobilindustrie, 2019.
+
+\bibitem[Cemri et al.(2025)]{cemri2025mast}
+Cemri, M., Pan, M.~Z., Yang, S., et al. Why Do Multi-Agent LLM Systems Fail? \emph{arXiv preprint arXiv:2503.13657}, 2025.
+
+\bibitem[How Coding Agents Fail Their Users(2026)]{codingagentsfail2026}
+How Coding Agents Fail Their Users: A Large-Scale Analysis of Developer-Agent Misalignment in 20{,}574 Real-World Sessions. \emph{arXiv preprint arXiv:2605.29442}, 2026.
+
+\bibitem[Beyond the Leaderboard(2026)]{beyondleaderboard2026}
+Beyond the Leaderboard: A Synthesis of Tool-Use, Planning, and Reasoning Failures in Large Language Model Agents. \emph{arXiv preprint arXiv:2607.05775}, 2026.
+
+\bibitem[TRAIL(2025)]{trail2025}
+TRAIL: Trace Reasoning and Agentic Issue Localization. \emph{arXiv preprint arXiv:2505.08638}, 2025.
+
+\bibitem[Long-Horizon Task Mirage(2026)]{longhorizonmirage2026}
+The Long-Horizon Task Mirage? Diagnosing Where and Why Agentic Systems Break. \emph{arXiv preprint arXiv:2604.11978}, 2026.
+
+\bibitem[Illusion of Diminishing Returns(2025)]{diminishingreturns2025}
+The Illusion of Diminishing Returns: Measuring Long Horizon Execution in LLMs. \emph{arXiv preprint arXiv:2509.09677}, 2025.
+
+\bibitem[Where LLM Agents Fail(2025)]{learnfromfailures2025}
+Where LLM Agents Fail and How They Can Learn From Failures. \emph{arXiv preprint arXiv:2509.25370}, 2025.
+
+\bibitem[SpecBench(2026)]{specbench2026}
+SpecBench: Measuring Reward Hacking in Long-Horizon Coding Agents. \emph{arXiv preprint arXiv:2605.21384}, 2026.
+
+\bibitem[LLMs Gaming Verifiers(2026)]{gamingverifiers2026}
+LLMs Gaming Verifiers: RLVR can Lead to Reward Hacking. \emph{arXiv preprint arXiv:2604.15149}, 2026.
+
+\bibitem[Taming Overconfidence(2024)]{overconfidence2024}
+Taming Overconfidence in LLMs: Reward Calibration in RLHF. \emph{arXiv preprint arXiv:2410.09724}, 2024.
+
+\bibitem[CSIRO(2024)]{csiro_fmea}
+CSIRO. Failure Mode and Effects Analysis (FMEA) --- Software Systems. \emph{Responsible AI Pattern Catalogue}, research.csiro.au, accessed 2026.
+
+\end{thebibliography}
+
+\end{document}

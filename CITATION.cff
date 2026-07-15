@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this taxonomy or dataset, please cite it as below."
+title: "Project Bathtub: A Reliability-Engineering Approach to Failure-Mode Taxonomy for AI Coding Agents (Phase 0 — FMEA)"
+authors:
+  - family-names: Satpathy
+    given-names: Snehasish
+    affiliation: "Independent Researcher"
+    email: snehasish.satpathy01@gmail.com
+date-released: 2026-07-14
+version: "0.1.0-phase0"
+repository-code: "https://github.com/REPLACE_WITH_USERNAME/bathtub-fmea"
+license: MIT
+keywords:
+  - LLM agents
+  - coding agents
+  - failure mode and effects analysis
+  - FMEA
+  - reliability engineering
+  - AI safety
+  - agent evaluation

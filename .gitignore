@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+.ipynb_checkpoints/
+~$*.xlsx
+.venv/
+venv/
