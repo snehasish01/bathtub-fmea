@@ -6,9 +6,14 @@ authors:
     given-names: Snehasish
     affiliation: "Independent Researcher"
     email: snehasish.satpathy01@gmail.com
-date-released: 2026-07-14
+date-released: 2026-07-26
 version: "0.1.0-phase0"
+doi: 10.5281/zenodo.21607993
 repository-code: "https://github.com/snehasish01/bathtub-fmea"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.21607993
+    description: "Zenodo archive of Phase 0 (v1)"
 license: MIT
 keywords:
   - LLM agents

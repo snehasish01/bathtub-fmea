@@ -1,6 +1,8 @@
 # Project Bathtub — Phase 0: FMEA for AI Coding Agent Failure Modes
 
-**Repo:** https://github.com/snehasish01/bathtub-fmea
+**Repo:** https://github.com/snehasish01/bathtub-fmea · **Paper (Zenodo):** [10.5281/zenodo.21607993](https://doi.org/10.5281/zenodo.21607993)
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21607993.svg)](https://doi.org/10.5281/zenodo.21607993)
 
 Project Bathtub applies classical **Failure Mode and Effects Analysis (FMEA)** — a
 reliability-engineering discipline with roots in 1940s aerospace and later formalized for
@@ -11,7 +13,7 @@ This repo holds **Phase 0**: an 80-item failure-mode taxonomy across 10 categori
 on Severity, Occurrence, and Detectability (1–10) and ranked by Risk Priority Number
 (`RPN = S × O × D`).
 
-📄 **[Read the paper](paper/bathtub_paper.pdf)** · 📊 **[Explore the data](data/bathtub_phase0_fmea.xlsx)**
+📄 **[Read the paper](paper/bathtub_paper.pdf)** (also on [Zenodo](https://doi.org/10.5281/zenodo.21607993)) · 📊 **[Explore the data](data/bathtub_phase0_fmea.xlsx)**
 
 ## Headline finding
 
@@ -97,7 +99,8 @@ See [`CITATION.cff`](CITATION.cff), or cite directly:
 
 ```
 Satpathy, S. (2026). Project Bathtub: A Reliability-Engineering Approach to
-Failure-Mode Taxonomy for AI Coding Agents (Phase 0 — FMEA).
+Failure-Mode Taxonomy for AI Coding Agents (Phase 0 — FMEA). Zenodo.
+https://doi.org/10.5281/zenodo.21607993
 ```
 
 ## License
